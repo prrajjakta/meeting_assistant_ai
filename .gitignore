@@ -6,3 +6,5 @@ __pycache__/
 *.mp3
 .DS_Store
 main_old.py
+.agents/
+.vscode/
