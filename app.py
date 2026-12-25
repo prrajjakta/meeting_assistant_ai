@@ -96,5 +96,11 @@ with right:
                     item["deleted"] = True
                     save()
                     st.rerun()
+        for item in review[group]:
+            label = item.get("task") or item.get("text", "")
+            if item.get("deleted") and st.button(f"Restore: {label[:40]}", key=f"{item['uid']}-restore"):
+                item["deleted"] = False
+                save()
+                st.rerun()
     st.subheader("Follow-up message")
     st.code(core.follow_up(review), language=None, wrap_lines=True)
