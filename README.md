@@ -23,3 +23,12 @@ meeting_assistant_ai/
 ├── requirements.txt     # Python dependencies
 ├── .gitignore           # Excludes virtual environments, .env secrets, audio files, and generated outputs
 └── README.md            # Project documentation
+
+## Review app
+
+`app.py` is a Streamlit screen to play, edit, approve, delete and restore items. Reviews are saved in SQLite (`database.py`).
+
+## Run
+1. `pip install -r requirements.txt`
+2. Add `GROQ_API_KEY` and `GEMINI_API_KEY` to `.env`
+3. `streamlit run app.py`
