@@ -1,5 +1,8 @@
-venv/
 .env
-*.wav
-.vscode/
+venv/
 output/
+__pycache__/
+*.wav
+*.mp3
+.DS_Store
+main_old.py
