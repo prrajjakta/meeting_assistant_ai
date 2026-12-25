@@ -34,7 +34,7 @@ def load_review(folder):
     return review
 
 def follow_up(review):
-    chosen = [i for i in review["action_items"] if i["approved"] and i["status"] != "cancelled"]
+    chosen = [i for i in review["action_items"] if i["approved"] and i["status"] != "cancelled" and not i.get("deleted")]
     if not chosen:
         return "No approved active action items yet."
     return "\n".join(["Follow-up", ""] + [f"- {i['owner']}: {i['task']} (deadline: {i['deadline']})" for i in chosen])

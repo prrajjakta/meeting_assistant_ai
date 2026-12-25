@@ -51,7 +51,7 @@ review = core.load_review(folder)
 
 def save():
     core.save_review(folder, review)
-    
+
 player = st.empty()
 start, end = st.session_state.get(f"play-{folder.name}", (0, None))
 player.audio(str(audio), format="audio/mpeg" if suffix == ".mp3" else "audio/wav",
@@ -67,9 +67,10 @@ with left:
 with right:
     for group, heading in zip(core.GROUPS, ("Action items", "Decisions", "Open questions")):
         st.subheader(heading)
-        if not review[group]:
+        visible = [i for i in review[group] if not i.get("deleted")]
+        if not visible:
             st.info("None found.")
-        for item in list(review[group]):
+        for item in visible:
             key = item["uid"]
             field = "task" if group == "action_items" else "text"
             with st.expander(item[field] or "Untitled"):
@@ -92,7 +93,7 @@ with right:
                         int(min(l["start"] for l in evidence)), int(max(l["end"] for l in evidence)) + 1)
                     st.rerun()
                 if st.button("Delete", key=f"{key}-delete"):
-                    review[group].remove(item)
+                    item["deleted"] = True
                     save()
                     st.rerun()
     st.subheader("Follow-up message")
