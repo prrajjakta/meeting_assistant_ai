@@ -50,8 +50,8 @@ lines = core.read(transcript_file)
 review = core.load_review(folder)
 
 def save():
-    core.write(folder / "review.json", review)
-
+    core.save_review(folder, review)
+    
 player = st.empty()
 start, end = st.session_state.get(f"play-{folder.name}", (0, None))
 player.audio(str(audio), format="audio/mpeg" if suffix == ".mp3" else "audio/wav",
