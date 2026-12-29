@@ -1,7 +1,7 @@
 """Stage 1: audio -> timestamped transcript -> checked JSON.
-Usage: python meetmind.py meeting.wav
+Usage: python main.py meeting.wav
 """
-import hashlib, json, re, subprocess, sys, tempfile, time, wave
+import hashlib, json, os, re, subprocess, sys, tempfile, time, wave
 from pathlib import Path
 from typing import Literal
 
@@ -9,15 +9,13 @@ import imageio_ffmpeg
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
-from groq import Groq
-import os
 from pydantic import BaseModel
+from sarvamai import SarvamAI
 
 load_dotenv()
-STT_MODEL = os.getenv("STT_MODEL", "whisper-large-v3")
 LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.8-flash")
 BACKUP_MODEL = "gemini-3.5-flash-lite"
-CHUNK, OVERLAP = 600, 5  # seconds. 10 min of 16 kHz mono WAV is about 19 MB (limit 25 MB)
+CHUNK, OVERLAP = 25, 2  # seconds (Sarvam sync REST API limit is 30s per request)
 
 # ---------- 1. Transcription ----------
 def split_audio(path, folder):
@@ -38,22 +36,28 @@ def split_audio(path, folder):
             start += CHUNK
 
 def transcribe(path):
-    client, lines = Groq(), []
+    api_key = os.getenv("SARVAM_API_KEY")
+    if not api_key:
+        raise ValueError("Missing SARVAM_API_KEY in .env")
+    client = SarvamAI(api_subscription_key=api_key)
+    lines = []
     with tempfile.TemporaryDirectory() as folder:
         for offset, piece in split_audio(path, folder):
             print(f"Transcribing from {stamp(offset)} ...", file=sys.stderr)
             with open(piece, "rb") as f:
-                result = client.audio.transcriptions.create(
-                    file=(piece.name, f.read()), model=STT_MODEL,
-                    response_format="verbose_json", temperature=0.0)
-            for s in result.model_dump()["segments"]:
-                # Overlapping audio is heard twice: each piece keeps only its own part.
-                middle = (s["start"] + s["end"]) / 2
-                own_from = OVERLAP / 2 if offset else 0
-                text = s["text"].strip()
-                if text and own_from <= middle < CHUNK + OVERLAP / 2:
-                    lines.append({"id": len(lines) + 1, "start": round(offset + s["start"], 2),
-                                  "end": round(offset + s["end"], 2), "text": text})
+                result = client.speech_to_text.transcribe(
+                    file=f,
+                    model="saaras:v4",
+                    mode="codemix",  # keeps English words in English & Indic in native script
+                )
+            text = (result.transcript or "").strip()
+            if text:
+                lines.append({
+                    "id": len(lines) + 1,
+                    "start": round(offset, 2),
+                    "end": round(offset + CHUNK, 2),
+                    "text": text,
+                })
     return lines
 
 # ---------- 2. Extraction ----------
@@ -80,7 +84,6 @@ Rules:
 - deadline: copy the exact words spoken (e.g. "by Friday"). Do not convert to a date.
 - Use "unknown" whenever the owner or deadline is not clearly stated. Never guess.
 - A task that was later dropped or withdrawn has status "cancelled". If it changed, report only the final version.
-- Reassigning a task is a change, not a cancellation: return ONE item with the new owner.
 - lines: the line numbers that support the item, including where the owner and deadline are said.
 - Write each item as one clear sentence in your own words. Do not copy speech.
 - Include the final go-ahead or approval if the group gives one.
@@ -129,7 +132,7 @@ def extract(transcript):
     numbered = "\n".join(f"{l['id']} [{stamp(l['start'])}] {l['text']}" for l in transcript)
     client = genai.Client()
     response = ask_gemini(client, numbered)
-    if response.parsed is None:
+    if response is None or response.parsed is None:
         sys.exit("Extraction returned no usable JSON. Run it again.")
     return check(response.parsed, transcript)
 
@@ -139,7 +142,7 @@ def main():
     audio = Path(sys.argv[1])
     if not audio.is_file() or audio.suffix.lower() not in (".mp3", ".wav"):
         sys.exit("Give me an existing .mp3 or .wav file.")
-    missing = [k for k in ("GROQ_API_KEY", "GEMINI_API_KEY") if not os.getenv(k)]
+    missing = [k for k in ("SARVAM_API_KEY", "GEMINI_API_KEY") if not os.getenv(k)]
     if missing:
         sys.exit("Missing in .env: " + ", ".join(missing))
 

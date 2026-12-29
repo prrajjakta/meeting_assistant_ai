@@ -1,6 +1,6 @@
-streamlit
-groq
+fastapi
+python-multipart
+uvicorn
+sarvamai
 google-genai
-pydantic
 python-dotenv
-imageio-ffmpeg
